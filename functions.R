@@ -15,8 +15,9 @@ library(dplyr)
 #' Build the covariate matrix for the mixture models
 #'
 #' Creates indicator variables for Restaurant.category (first level as the
-#' reference category) and standardizes all covariates, including the
-#' indicators, to mean 0 and standard deviation 1.
+#' reference category) and standardizes the numeric covariates to mean 0 and
+#' standard deviation 1. The category indicators are kept as 0/1, so their
+#' coefficients compare each category with the reference category.
 #'
 #' @param input Analysis data frame (see top of file).
 #' @return Numeric covariate matrix without an intercept column.
@@ -102,7 +103,7 @@ fit_fmrs <- function(input, nclust, penalty, seed, n_rep = 10, max_retry = 20) {
 #' Bootstrap the mixture model with a fixed active set
 #'
 #' Draws bootstrap samples stratified by Restaurant.category, rebuilds the
-#' standardized covariate matrix within each sample, and refits the mixture
+#' covariate matrix with design_matrix() within each sample, and refits the mixture
 #' with fmrs.mle(), holding the active set of `fit` fixed and starting from
 #' its estimates. Samples whose fit fails or returns NaN intercepts are
 #' discarded and redrawn until `B` valid samples are obtained.
