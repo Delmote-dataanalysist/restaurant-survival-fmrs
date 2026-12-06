@@ -1,7 +1,3 @@
-# Reproduces Tables 1 and 3-8 and Figures 1-2 of
-# "Component-specific variable selection in restaurant survival analysis
-#  using penalized finite-mixture accelerated failure-time models"
-#
 # Run from the repository root. fmrs is distributed through Bioconductor:
 #   install.packages("BiocManager")
 #   BiocManager::install("fmrs")
@@ -12,7 +8,7 @@ source("C:/Users/ahnju/Downloads/functions.R")
 
 # Settings ---------------------------------------------------------------------
 
-data_path  <- r"(C:\Users\ahnju\Desktop\논문\최종 결과\Food Data.csv)"
+data_path  <- r"(C:\Users\ahnju\Desktop\논문\최종 결과\Restaurant Data.csv)"
 seed_scad  <- 940302387   # Table 4: SCAD
 seed_other <- 652295475   # Table 4: LASSO, adaptive LASSO, MCP, SICA
 seed_boot  <- 940302387   # Table 5: bootstrap
@@ -96,12 +92,8 @@ table3_order <- c("Business size", categories[-1], unname(var_labels[3:19]))
 table3 <- table3[match(table3_order, table3$Covariate), ]
 print(table3, digits = 4, row.names = FALSE)
 
-# Global test of the proportional hazards assumption
-print(cox.zph(cox_fit)$table["GLOBAL", ])
-
 
 # Table 4: BIC for candidate mixture orders under five penalties ---------------
-
 grid <- rbind(
   expand.grid(seed = seed_scad, penalty = "scad", K = 1:5,
               stringsAsFactors = FALSE),
@@ -119,7 +111,7 @@ for (i in seq_len(nrow(grid))) {
   fits[[i]] <- fit_fmrs(dat, nclust = g$K, penalty = g$penalty, seed = g$seed)
   table4[g$K, g$penalty] <- fits[[i]]@BIC
 }
-saveRDS(fits, "results/table4_fits.rds")
+
 print(round(table4, 2))
 
 
@@ -133,11 +125,11 @@ fit_refit <- fmrs.mle(y = y, x = design_matrix(dat), delta = delta,
                       initDispersion = dispersion(fit_scad),
                       initmixProp = mixProp(fit_scad),
                       activeset = rbind(rep(1, K), fit_scad@selectedset))
-saveRDS(fit_refit, "results/fit_refit.rds")
+
 
 set.seed(seed_boot)
 boot_coefs <- bootstrap_fmrs(dat, nclust = K, fit = fit_refit, B = n_boot)
-saveRDS(boot_coefs, "results/bootstrap_coefficients.rds")
+
 
 table5 <- bootstrap_table(fit_refit, boot_coefs, digits = 4)
 print(noquote(table5))
