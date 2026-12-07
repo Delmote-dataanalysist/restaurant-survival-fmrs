@@ -1,14 +1,18 @@
+# Reproduces Tables 1 and 3-8 and Figures 1-2 of
+# "Component-specific variable selection in restaurant survival analysis
+#  using penalized finite-mixture accelerated failure-time models"
+#
 # Run from the repository root. fmrs is distributed through Bioconductor:
 #   install.packages("BiocManager")
 #   BiocManager::install("fmrs")
 
 library(survival)
-source("C:/Users/ahnju/Downloads/functions.R")
+source("R/functions.R")
 
 
 # Settings ---------------------------------------------------------------------
 
-data_path  <- r"(C:\Users\ahnju\Desktop\논문\최종 결과\Restaurant Data.csv)"
+data_path  <- "data/Restaurant Data.csv"
 seed_scad  <- 940302387   # Table 4: SCAD
 seed_other <- 652295475   # Table 4: LASSO, adaptive LASSO, MCP, SICA
 seed_boot  <- 940302387   # Table 5: bootstrap
@@ -92,6 +96,9 @@ table3_order <- c("Business size", categories[-1], unname(var_labels[3:19]))
 table3 <- table3[match(table3_order, table3$Covariate), ]
 print(table3, digits = 4, row.names = FALSE)
 
+# Global test of the proportional hazards assumption (Section 5.1)
+print(cox.zph(cox_fit)$table["GLOBAL", ])
+
 
 # Table 4: BIC for candidate mixture orders under five penalties ---------------
 grid <- rbind(
@@ -106,12 +113,12 @@ table4 <- matrix(NA, nrow = 5, ncol = 5,
                  dimnames = list(paste0("K = ", 1:5),
                                  c("scad", "lasso", "adplasso", "mcp", "sica")))
 
+
 for (i in seq_len(nrow(grid))) {
   g <- grid[i, ]
   fits[[i]] <- fit_fmrs(dat, nclust = g$K, penalty = g$penalty, seed = g$seed)
   table4[g$K, g$penalty] <- fits[[i]]@BIC
 }
-
 print(round(table4, 2))
 
 
@@ -126,13 +133,24 @@ fit_refit <- fmrs.mle(y = y, x = design_matrix(dat), delta = delta,
                       initmixProp = mixProp(fit_scad),
                       activeset = rbind(rep(1, K), fit_scad@selectedset))
 
-
 set.seed(seed_boot)
 boot_coefs <- bootstrap_fmrs(dat, nclust = K, fit = fit_refit, B = n_boot)
 
+# Means and standard deviations used by back_transform() to report the
+# intercepts and category coefficients on the 0/1 scale
+X <- design_matrix(dat)
+centers <- attr(X, "scaled:center")
+scales  <- attr(X, "scaled:scale")
+cat_idx <- grep("^Restaurant\\.category", colnames(X))   # positions of the category indicators
 
-table5 <- bootstrap_table(fit_refit, boot_coefs, digits = 4)
+table5 <- bootstrap_table(fit_refit, boot_coefs, digits = 4, transform = back_transform)
 print(noquote(table5))
+
+# Time ratios of the selected covariates (Section 5.2)
+time_ratio <- exp(back_transform(coefficients(fit_refit)))
+time_ratio[fit_refit@activeset == 0] <- NA
+time_ratio <- time_ratio[-1, , drop = FALSE]
+print(round(time_ratio[rowSums(!is.na(time_ratio)) > 0, , drop = FALSE], 4))
 
 
 # Table 6: Descriptive characteristics by assigned component -------------------
@@ -149,7 +167,6 @@ table6 <- rbind(
 )
 colnames(table6) <- paste("Component", 1:K)
 print(noquote(table6))
-
 
 # Table 7: Component means with Holm-adjusted ANOVA p-values -------------------
 
@@ -213,5 +230,5 @@ layout(1)
 
 # Session information ----------------------------------------------------------
 
-writeLines(capture.output(sessionInfo()), "results/sessionInfo.txt")
+# writeLines(capture.output(sessionInfo()), "results/sessionInfo.txt")
 
