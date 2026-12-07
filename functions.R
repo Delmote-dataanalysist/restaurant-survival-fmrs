@@ -1,8 +1,5 @@
-
-
 library(fmrs)
 library(dplyr)
-
 
 design_matrix <- function(input) {
   x <- model.matrix(~ . - Operating.duration - Event.indicator, data = input)[, -1, drop = FALSE]
@@ -10,10 +7,19 @@ design_matrix <- function(input) {
 }
 
 
+back_transform <- function(coef_mat) {
+  j <- cat_idx + 1                                         # row 1 is the intercept
+  
+  coef_mat[j, ] <- sweep(coef_mat[j, , drop = FALSE], 1, scales[cat_idx], "/")
+  coef_mat[1, ] <- coef_mat[1, ] -
+    colSums(sweep(coef_mat[j, , drop = FALSE], 1, centers[cat_idx], "*"))
+  coef_mat
+}
+
 
 fit_fmrs <- function(input, nclust, penalty, seed, n_rep = 10, max_retry = 20) {
   set.seed(seed)
-  
+  cat("Start :", nclust, "Cluster + ", penalty, "\n")
   y <- input$Operating.duration
   delta <- input$Event.indicator
   x <- design_matrix(input)
@@ -69,6 +75,7 @@ fit_fmrs <- function(input, nclust, penalty, seed, n_rep = 10, max_retry = 20) {
               nIterEM = 5000)
 }
 
+
 bootstrap_fmrs <- function(input, nclust, fit, B = 500, verbose = TRUE) {
   boot_coefs <- list()
   n_valid <- 0
@@ -114,9 +121,10 @@ bootstrap_fmrs <- function(input, nclust, fit, B = 500, verbose = TRUE) {
   boot_coefs
 }
 
-bootstrap_table <- function(fit, boot_list, digits = 4) {
-  arr <- simplify2array(boot_list)
-  est <- fit@coefficients
+
+bootstrap_table <- function(fit, boot_list, digits = 4, transform = identity) {
+  arr <- simplify2array(lapply(boot_list, transform))
+  est <- transform(fit@coefficients)
   lo  <- apply(arr, c(1, 2), quantile, 0.025)
   hi  <- apply(arr, c(1, 2), quantile, 0.975)
   
