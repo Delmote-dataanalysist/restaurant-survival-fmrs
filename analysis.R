@@ -224,7 +224,7 @@ for (k in 1:K) {
 
 par(mar = c(0, 0, 0, 0))
 plot.new()
-legend("center", categories, col = col_food, lwd = 2, ncol = 5, bty = "n", cex = 0.8)
+legend("center", categories, col = col_food, lwd = 2, ncol = 5, bty = "n", cex = 1.2)
 layout(1)
 
 
